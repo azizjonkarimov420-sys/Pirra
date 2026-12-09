@@ -69,27 +69,41 @@ p{margin:2px;font-size:12px}
 #table::before{content:"Pirra";flex-basis:100%;font:700 22px Georgia,serif;letter-spacing:3px;color:#f0bd45;opacity:.75}
 #turn{display:none}
 @media (orientation:portrait) and (max-width:600px){main{display:none}#turn{display:block;padding:40vh 20px;font-size:20px}}
+.lb{border:0;border-radius:10px;padding:12px 18px;font:600 16px system-ui;background:var(--gold);color:#241a00;margin:6px}
+#lobby{padding:24px 12px}#lobby input{font:600 18px system-ui;padding:11px;width:90px;border-radius:10px;border:0;text-align:center}
+#mute{position:fixed;top:4px;right:6px;margin:0;padding:6px 12px;z-index:5}
 </style>
 </head>
 <body>
 <div id="turn">📱 Telefonni ko‘ndalang buring</div>
 <main>
+<div id="lobby"><h2>Pirra</h2>
+<button class="lb" id="solo">Botlarga qarshi</button>
+<button class="lb" id="host">Onlayn xona ochish</button>
+<div><input id="code" inputmode="numeric" maxlength="4" placeholder="Kod"><button class="lb" id="join">Ulanish</button></div>
+<p id="lmsg"></p><button class="lb" id="go" hidden>Boshlash (bo‘sh joylar botlar bilan to‘ladi)</button></div>
+<div id="game" hidden>
 <p id="score"></p>
 <div id="poker"><div class="seat" id="s2"></div><div class="seat" id="s3"></div><div class="row" id="table"></div><div class="seat" id="s1"></div><div class="seat" id="s0"></div></div>
 <p id="others"></p>
 <p id="msg" aria-live="polite"></p>
 <div class="row" id="hand"></div>
 <button class="b" id="take">Olish</button><button class="b" id="drop">Tashlash</button><button class="b" id="next" hidden>Davom etish</button>
+</div>
+<button class="lb" id="mute" hidden>🎤</button>
 </main>
+<script src="peerjs.min.js"></script>
 <script>
 const $=id=>document.getElementById(id), N=['Siz','O‘ng raqib','Sherik','Chap raqib'];
 const R=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'], S=['♠','♥','♦','♣'];
-let deck,table,hands,won,last,turn,sel=new Set(),pick=null,total=[0,0],starter=0,over=false,msg='';
+let deck,table,hands,won,last,turn,starter=0,over=false,msg='',total=[0,0];
+let net='solo',me=0,V=null,pick=null,sel=new Set(),conns=[],peer,hostConn,mic=null,calls={},started=false,code='';
+const seen=new Set(),key=c=>c.r+'-'+c.s,isHuman=p=>p===0||!!conns[p],lm=t=>$('lmsg').textContent=t;
 
 function start(){
   deck=[];for(let s=0;s<4;s++)for(let r=1;r<14;r++)deck.push({r,s});
   for(let i=51;i;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
-  table=deck.splice(0,4);hands=[[],[],[],[]];won=[[],[]];last=null;over=false;turn=starter;
+  table=deck.splice(0,4);hands=[[],[],[],[]];won=[[],[]];last=null;over=false;turn=starter;seen.clear();
   deal();msg='Yangi partiya';step();
 }
 function deal(){hands.forEach(h=>h.push(...deck.splice(0,4)))}
@@ -106,9 +120,9 @@ function play(p,card,list){
   hands[p].splice(hands[p].indexOf(card),1);
   if(list.length){
     table=table.filter(x=>!list.includes(x));won[p%2].push(card,...list);last=p%2;
-    msg=`${N[p]}: ${name(card)} bilan ${list.map(name).join(' ')} olindi`;
-  }else{table.push(card);msg=`${N[p]}: ${name(card)} tashlandi`}
-  pick=null;sel.clear();turn=(turn+1)%4;step();
+    msg=`@${p}: ${name(card)} bilan ${list.map(name).join(' ')} olindi`;
+  }else{table.push(card);msg=`@${p}: ${name(card)} tashlandi`}
+  turn=(turn+1)%4;step();
 }
 function caps(c){
   const out=[];
@@ -121,23 +135,28 @@ function caps(c){
   return out;
 }
 function bot(){
+  if(over||isHuman(turn))return;
   const h=hands[turn];let best=null;
-  for(const c of h)for(const l of caps(c)){
-    const v=val(l)+worth(c);if(!best||v>best.v)best={c,l,v}
-  }
+  for(const c of h)for(const l of caps(c)){const v=val(l)+worth(c);if(!best||v>best.v)best={c,l,v}}
   if(best)play(turn,best.c,best.l);
   else play(turn,[...h].sort((a,b)=>worth(a)-worth(b))[0],[]);
 }
+function onAct(p,d){
+  if(d.t!=='play'||over||turn!==p)return;
+  const card=hands[p].find(c=>c.r===d.c[0]&&c.s===d.c[1]);if(!card)return;
+  const list=d.l.map(a=>table.find(c=>c.r===a[0]&&c.s===a[1]));
+  if(list.some(x=>!x)||new Set(list).size!==list.length)return;
+  if(list.length&&!valid(card,list))return;
+  play(p,card,list);
+}
 function step(){
-  if(hands.every(h=>!h.length)){
-    if(deck.length)deal();else return finish();
-  }
-  render();
-  if(turn)setTimeout(bot,1100);
+  if(hands.every(h=>!h.length)){if(deck.length)deal();else return finish()}
+  bc();
+  if(!isHuman(turn))setTimeout(bot,1100);
 }
 function finish(){
   over=true;if(last!==null)won[last].push(...table);table=[];
-  const pts=[0,0], clubs=won.map(w=>w.filter(c=>c.s===3).length);
+  const pts=[0,0],clubs=won.map(w=>w.filter(c=>c.s===3).length);
   won.forEach((w,t)=>{
     if(w.length>26)pts[t]+=2;
     if(clubs[t]>6)pts[t]+=1;
@@ -145,36 +164,95 @@ function finish(){
     if(w.some(c=>c.s===3&&c.r===2))pts[t]++;
   });
   total=total.map((v,t)=>v+pts[t]);
-  msg=`Partiya tugadi. Siz +${pts[0]}, raqiblar +${pts[1]}`;
+  msg=`Partiya tugadi. ^0 +${pts[0]}, ^1 +${pts[1]}`;
   if(Math.max(...total)>=11&&total[0]!==total[1]){
-    msg+=total[0]>total[1]?'. Jamoangiz yutdi!':'. Raqiblar yutdi.';
+    msg+=total[0]>total[1]?'. ^0 yutdi!':'. ^1 yutdi!';
     $('next').dataset.end=1;
   }
-  starter=(starter+1)%4;render();
+  starter=(starter+1)%4;bc();
 }
-function cardEl(c,on,fn){
+const view=p=>({me:p,table,hand:hands[p],cnt:hands.map(h=>h.length),won:won.map(w=>w.length),deck:deck.length,turn,total,over,msg});
+function bc(){conns.forEach((c,p)=>c&&c.open&&c.send({t:'s',v:view(p)}));V=view(0);me=0;render()}
+
+function cardEl(c,on,fn,z){
   const b=document.createElement('button');
   b.className='c s'+c.s+(on?' on':'');
-  const zone=hands[0].includes(c)?'h':'t';
-  if(c.z!==zone){b.classList.add('new');c.z=zone}
+  const id=z+key(c);if(!seen.has(id)){seen.add(id);b.classList.add('new')}
   b.innerHTML=`<i>${R[c.r]}<br>${S[c.s]}</i>${S[c.s]}`;
   b.setAttribute('aria-label',name(c));b.onclick=fn;return b;
 }
 function render(){
-  $('score').textContent=`Biz: ${total[0]}   Raqiblar: ${total[1]}   (11 gacha)`;
-  $('others').textContent=`Koloda: ${deck.length} ta karta`;
-  N.forEach((n,i)=>{const e=$('s'+i);e.className='seat'+(!over&&turn===i?' now':'');e.innerHTML=`<div>${i?'<span class="back"></span>'.repeat(hands[i].length):''}</div><div class="av">${['🙂','😎','🤝','🧔'][i]}</div><div class="plate">${n}<b>${won[i%2].length} karta</b></div>`});
-  $('table').replaceChildren(...table.map(c=>cardEl(c,sel.has(c),()=>{sel.has(c)?sel.delete(c):sel.add(c);render()})));
-  $('hand').replaceChildren(...hands[0].map(c=>cardEl(c,pick===c,()=>{pick=c;render()})));
-  $('msg').textContent=msg+(!over&&!turn?'. Sizning navbatingiz':'');
-  $('take').disabled=over||turn!==0||!pick||!valid(pick,[...sel]);
-  $('drop').disabled=over||turn!==0||!pick;
-  $('next').hidden=!over;
+  const v=V,t=v.me%2;
+  $('score').textContent=`Biz: ${v.total[t]}   Raqiblar: ${v.total[1-t]}   (11 gacha)`;
+  $('others').textContent=`Koloda: ${v.deck} ta karta`;
+  [0,1,2,3].forEach(i=>{const p=(v.me+i)%4,e=$('s'+i);e.className='seat'+(!v.over&&v.turn===p?' now':'');e.innerHTML=`<div>${i?'<span class="back"></span>'.repeat(v.cnt[p]):''}</div><div class="av">${['🙂','😎','🤝','🧔'][i]}</div><div class="plate">${N[i]}<b>${v.won[p%2]} karta</b></div>`});
+  sel.forEach(k=>{if(!v.table.some(c=>key(c)===k))sel.delete(k)});
+  if(pick&&!v.hand.some(c=>key(c)===pick))pick=null;
+  $('table').replaceChildren(...v.table.map(c=>cardEl(c,sel.has(key(c)),()=>{const k=key(c);sel.has(k)?sel.delete(k):sel.add(k);render()},'t')));
+  $('hand').replaceChildren(...v.hand.map(c=>cardEl(c,pick===key(c),()=>{pick=key(c);render()},'h')));
+  const mine=v.turn===v.me&&!v.over;
+  $('msg').textContent=v.msg.replace(/@(\d)/g,(_,d)=>N[(d-v.me+4)%4]).replace(/\^(\d)/g,(_,d)=>d==t?'Biz':'Raqiblar')+(mine?'. Sizning navbatingiz':'');
+  const pc=v.hand.find(c=>key(c)===pick),sl=v.table.filter(c=>sel.has(key(c)));
+  $('take').disabled=!mine||!pc||!valid(pc,sl);$('drop').disabled=!mine||!pc;
+  $('next').hidden=!v.over||net==='client';
 }
-$('take').onclick=()=>play(0,pick,[...sel]);
-$('drop').onclick=()=>play(0,pick,[]);
+function act(l){
+  const c=V.hand.find(c=>key(c)===pick);if(!c)return;
+  const d={t:'play',c:[c.r,c.s],l:l.map(x=>[x.r,x.s])};
+  pick=null;sel.clear();
+  net==='client'?hostConn.send(d):onAct(0,d);
+}
+$('take').onclick=()=>act(V.table.filter(c=>sel.has(key(c))));
+$('drop').onclick=()=>act([]);
 $('next').onclick=e=>{if(e.target.dataset.end){total=[0,0];delete e.target.dataset.end}start()};
-start();
+
+/* ---- onlayn va ovoz ---- */
+function enter(){$('lobby').hidden=true;$('game').hidden=false}
+async function getMic(){
+  if(mic)return;
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});$('mute').hidden=false}
+  catch(e){lm('Mikrofon ruxsati berilmadi, ovoz o‘chiq bo‘ladi')}
+}
+function hear(call){call.on('stream',s=>{const a=document.createElement('audio');a.srcObject=s;a.autoplay=true;document.body.appendChild(a);a.play().catch(()=>{})})}
+function voiceMesh(ids){ids.forEach(id=>{if(mic&&id!==peer.id&&peer.id<id&&!calls[id]){calls[id]=peer.call(id,mic);hear(calls[id])}})}
+const onCall=c=>{c.answer(mic||undefined);hear(c)};
+$('mute').onclick=()=>{const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;$('mute').textContent=t.enabled?'🎤':'🔇'};
+function lobbyInfo(){lm(`Xona kodi: ${code}. Ulangan do‘stlar: ${conns.filter(Boolean).length}/3`);$('go').hidden=false}
+function sendPeers(){const ids=[peer.id,...conns.filter(Boolean).map(c=>c.peer)];conns.forEach(c=>c&&c.open&&c.send({t:'peers',ids}));voiceMesh(ids)}
+async function hostRoom(){
+  await getMic();net='host';code=String(1000+Math.random()*9000|0);
+  peer=new Peer('pirra-'+code);
+  peer.on('open',lobbyInfo);
+  peer.on('error',e=>{if(e.type==='unavailable-id')hostRoom();else lm('Xato: '+e.type)});
+  peer.on('call',onCall);
+  peer.on('connection',c=>{
+    const seat=[1,2,3].find(i=>!conns[i]);
+    if(!seat||started){c.on('open',()=>{c.send({t:'full'});setTimeout(()=>c.close(),300)});return}
+    conns[seat]=c;
+    c.on('open',()=>{c.send({t:'seat',seat});lobbyInfo();sendPeers()});
+    c.on('data',d=>onAct(seat,d));
+    c.on('close',()=>{delete conns[seat];if(!started)lobbyInfo();else if(turn===seat&&!over)setTimeout(bot,800)});
+  });
+}
+async function joinRoom(){
+  const k=$('code').value.trim();if(!k)return;
+  await getMic();net='client';lm('Ulanmoqda...');
+  peer=new Peer();peer.on('call',onCall);
+  peer.on('error',e=>lm('Ulanib bo‘lmadi: '+e.type));
+  peer.on('open',()=>{
+    hostConn=peer.connect('pirra-'+k,{serialization:'json',reliable:true});
+    hostConn.on('open',()=>lm('Ulandi. Host boshlashini kuting...'));
+    hostConn.on('close',()=>lm('Ulanish uzildi'));
+    hostConn.on('data',d=>{
+      if(d.t==='peers')voiceMesh(d.ids);
+      else if(d.t==='full')lm('Xona to‘la yoki o‘yin boshlangan');
+      else if(d.t==='s'){if(!$('lobby').hidden)enter();V=d.v;me=V.me;render()}
+    });
+  });
+}
+$('solo').onclick=()=>{net='solo';started=true;enter();start()};
+$('host').onclick=hostRoom;$('join').onclick=joinRoom;
+$('go').onclick=()=>{started=true;enter();start()};
 </script>
 </body>
 </html>
