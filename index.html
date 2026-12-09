@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pirra</title>
+<meta name="claude:search" content="Pirra karta o‘yini: 4 kishi, 2 jamoa, kompyuterga qarshi. Stoldagi kartalarni qiymati yoki yig‘indisi bo‘yicha oling. Card fishing game similar to Casino.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--felt:#17584a;--ink:#f6f1e3;--gold:#f0bd45}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--felt:#0e3a31;color-scheme:dark}}
+:root[data-theme="dark"]{--felt:#0e3a31}
+body{margin:0;background:var(--felt);color:var(--ink);font-family:system-ui,sans-serif;text-align:center}
+main{max-width:480px;margin:auto;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#poker{display:grid;grid-template-columns:64px 1fr 64px;grid-template-areas:". top ." "left table right" ". me .";align-items:center;gap:4px;margin:8px 0}
+#table{grid-area:table;min-height:290px;align-content:center;background:radial-gradient(#23805f,#14533f);border:10px solid #6b3f22;outline:3px solid var(--gold);border-radius:50%/38%;padding:24px 8px;gap:5px;box-shadow:0 8px 20px #0007}
+#table .c{width:40px;height:60px;font-size:15px}
+.seat{font-size:12px;border:2px solid transparent;border-radius:12px;padding:6px 2px}
+.seat.now{border-color:var(--gold);background:#0004}
+.seat b{display:block;font-size:28px}
+.back{display:inline-block;width:11px;height:20px;margin-left:-3px;border:1px solid #fff;border-radius:3px;background:#a3232b}
+#s2{grid-area:top}#s3{grid-area:left}#s1{grid-area:right}#s0{grid-area:me}
+.c{width:58px;height:84px;border:0;border-radius:8px;background:#fffdf7;color:#17211e;font:700 21px Georgia,serif;padding:0}
+.c.r{color:#c0262c}
+.c.on{outline:4px solid var(--gold);transform:translateY(-6px)}
+.b{border:0;border-radius:10px;padding:12px 22px;font:600 16px system-ui;background:var(--gold);color:#241a00;margin:12px 4px}
+.b:disabled{opacity:.4}
+p{margin:8px;min-height:1.4em}
+body{background:radial-gradient(circle at 50% 30%,#34423f,#0b100f 75%);min-height:100vh;color:#f6f1e3}
+#table{transform:perspective(800px) rotateX(28deg);transform-style:preserve-3d;background:repeating-linear-gradient(45deg,#0000 0 2px,#0000000d 2px 4px),radial-gradient(#2c9a70,#0f4a36 80%);box-shadow:0 8px 0 #3d210f,0 14px 0 #28150a,0 30px 30px #000b,inset 0 0 30px #000a,0 0 0 4px #8a5530}
+.c{position:relative;background:linear-gradient(135deg,#fff,#e9e4d6);font-size:30px;box-shadow:0 1px 0 #bbb,0 2px 0 #999,2px 7px 9px #0008;transition:transform .15s}
+.c i{position:absolute;top:3px;left:4px;font:700 13px/1 Georgia,serif}
+#table .c{font-size:22px;transform:translateZ(8px)}
+#hand .c{width:66px;height:96px;font-size:36px}
+.c.on,#table .c.on{transform:translateY(-10px) translateZ(24px) scale(1.08)}
+.c.new{animation:fly .45s ease-out}
+@keyframes fly{from{opacity:0;transform:translateY(-50px) rotateY(90deg) scale(1.3)}}
+.seat b{filter:drop-shadow(0 5px 4px #000a)}
+.back{background:repeating-linear-gradient(45deg,#a3232b 0 2px,#7a141b 2px 4px);box-shadow:1px 3px 4px #0009}
+@media (prefers-reduced-motion:reduce){.c.new{animation:none}}
+body{background:#15181d}
+#score{background:#0b0d10;border-radius:8px;padding:8px;color:#f0bd45;font-weight:700}
+#table{transform:none;background:radial-gradient(ellipse,#17606a,#0b333c 75%);border:14px solid #08090b;outline:2px solid #3a4048;box-shadow:0 0 0 6px #22262d,0 14px 30px #000c,inset 0 0 0 2px #2b8590}
+.c,#table .c,#hand .c{color:#111;background:#fff;border-radius:6px;font:700 34px/1 system-ui;padding-top:22px;box-shadow:0 4px 8px #0009}
+#table .c{font-size:24px;padding-top:18px}
+#table .c.s1,#table .c.s2,#hand .c.s1,#hand .c.s2{color:#d0141c}
+.c i{font:700 15px/1 system-ui;font-style:normal}
+.seat,.seat.now{border:0;background:none;padding:0}
+.av{width:52px;height:52px;margin:auto;border-radius:50%;background:#2a2f37;border:3px solid #4a515c;font-size:28px;line-height:52px}
+.now .av{border-color:#f0bd45;box-shadow:0 0 14px #f0bd45}
+.plate{background:#07080a;border:1px solid #333a44;border-radius:8px;padding:3px 1px;margin-top:-4px;position:relative;font-size:11px}
+.plate b{display:block;font-size:12px;color:#5fc4e8}
+@media (orientation:landscape) and (max-height:600px){
+main{max-width:none;padding:2px 8px}
+#score{margin:0;padding:3px}
+p{margin:2px;font-size:12px}
+#others{display:none}
+#poker{grid-template-columns:90px 1fr 90px;margin:0}
+#s2{display:flex;justify-content:center;align-items:center;gap:6px}
+#s2 .av{margin:0}#s2 .plate{margin:0;padding:2px 8px}
+.av{width:34px;height:34px;line-height:34px;font-size:19px}
+#table{min-height:36vh;border-width:8px;padding:4px 30px}
+#table .c{width:42px;height:60px;font-size:24px;padding:22px 0 0 10px}
+#hand .c{width:54px;height:78px;font-size:32px;padding:26px 0 0 12px}
+#s0{position:fixed;left:8px;bottom:4px;width:80px}
+.b{position:fixed;right:8px;bottom:6px;margin:0;padding:9px 14px;width:104px}
+#take{bottom:52px}
+}
+#table::before{content:"Pirra";flex-basis:100%;font:700 22px Georgia,serif;letter-spacing:3px;color:#f0bd45;opacity:.75}
+#turn{display:none}
+@media (orientation:portrait) and (max-width:600px){main{display:none}#turn{display:block;padding:40vh 20px;font-size:20px}}
+</style>
+</head>
+<body>
+<div id="turn">📱 Telefonni ko‘ndalang buring</div>
+<main>
+<p id="score"></p>
+<div id="poker"><div class="seat" id="s2"></div><div class="seat" id="s3"></div><div class="row" id="table"></div><div class="seat" id="s1"></div><div class="seat" id="s0"></div></div>
+<p id="others"></p>
+<p id="msg" aria-live="polite"></p>
+<div class="row" id="hand"></div>
+<button class="b" id="take">Olish</button><button class="b" id="drop">Tashlash</button><button class="b" id="next" hidden>Davom etish</button>
+</main>
+<script>
+const $=id=>document.getElementById(id), N=['Siz','O‘ng raqib','Sherik','Chap raqib'];
+const R=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'], S=['♠','♥','♦','♣'];
+let deck,table,hands,won,last,turn,sel=new Set(),pick=null,total=[0,0],starter=0,over=false,msg='';
+
+function start(){
+  deck=[];for(let s=0;s<4;s++)for(let r=1;r<14;r++)deck.push({r,s});
+  for(let i=51;i;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
+  table=deck.splice(0,4);hands=[[],[],[],[]];won=[[],[]];last=null;over=false;turn=starter;
+  deal();msg='Yangi partiya';step();
+}
+function deal(){hands.forEach(h=>h.push(...deck.splice(0,4)))}
+function valid(c,list){
+  if(!list.length)return false;
+  if(c.r>10)return list.length===1&&list[0].r===c.r;
+  return list.every(x=>x.r<=10)&&list.reduce((a,x)=>a+x.r,0)===c.r;
+}
+const worth=c=>1+(c.s===3?2:0)+(c.s===2&&c.r===10?10:0)+(c.s===3&&c.r===2?10:0);
+const val=l=>l.reduce((a,c)=>a+worth(c),0);
+const name=c=>R[c.r]+S[c.s];
+
+function play(p,card,list){
+  hands[p].splice(hands[p].indexOf(card),1);
+  if(list.length){
+    table=table.filter(x=>!list.includes(x));won[p%2].push(card,...list);last=p%2;
+    msg=`${N[p]}: ${name(card)} bilan ${list.map(name).join(' ')} olindi`;
+  }else{table.push(card);msg=`${N[p]}: ${name(card)} tashlandi`}
+  pick=null;sel.clear();turn=(turn+1)%4;step();
+}
+function caps(c){
+  const out=[];
+  if(c.r>10){table.forEach(x=>{if(x.r===c.r)out.push([x])});return out}
+  const t=table.filter(x=>x.r<=10);
+  (function go(i,sum,l){
+    if(sum===c.r){out.push(l);return}
+    for(let k=i;k<t.length;k++)if(sum+t[k].r<=c.r)go(k+1,sum+t[k].r,[...l,t[k]]);
+  })(0,0,[]);
+  return out;
+}
+function bot(){
+  const h=hands[turn];let best=null;
+  for(const c of h)for(const l of caps(c)){
+    const v=val(l)+worth(c);if(!best||v>best.v)best={c,l,v}
+  }
+  if(best)play(turn,best.c,best.l);
+  else play(turn,[...h].sort((a,b)=>worth(a)-worth(b))[0],[]);
+}
+function step(){
+  if(hands.every(h=>!h.length)){
+    if(deck.length)deal();else return finish();
+  }
+  render();
+  if(turn)setTimeout(bot,1100);
+}
+function finish(){
+  over=true;if(last!==null)won[last].push(...table);table=[];
+  const pts=[0,0], clubs=won.map(w=>w.filter(c=>c.s===3).length);
+  won.forEach((w,t)=>{
+    if(w.length>26)pts[t]+=2;
+    if(clubs[t]>6)pts[t]+=1;
+    if(w.some(c=>c.s===2&&c.r===10))pts[t]++;
+    if(w.some(c=>c.s===3&&c.r===2))pts[t]++;
+  });
+  total=total.map((v,t)=>v+pts[t]);
+  msg=`Partiya tugadi. Siz +${pts[0]}, raqiblar +${pts[1]}`;
+  if(Math.max(...total)>=11&&total[0]!==total[1]){
+    msg+=total[0]>total[1]?'. Jamoangiz yutdi!':'. Raqiblar yutdi.';
+    $('next').dataset.end=1;
+  }
+  starter=(starter+1)%4;render();
+}
+function cardEl(c,on,fn){
+  const b=document.createElement('button');
+  b.className='c s'+c.s+(on?' on':'');
+  const zone=hands[0].includes(c)?'h':'t';
+  if(c.z!==zone){b.classList.add('new');c.z=zone}
+  b.innerHTML=`<i>${R[c.r]}<br>${S[c.s]}</i>${S[c.s]}`;
+  b.setAttribute('aria-label',name(c));b.onclick=fn;return b;
+}
+function render(){
+  $('score').textContent=`Biz: ${total[0]}   Raqiblar: ${total[1]}   (11 gacha)`;
+  $('others').textContent=`Koloda: ${deck.length} ta karta`;
+  N.forEach((n,i)=>{const e=$('s'+i);e.className='seat'+(!over&&turn===i?' now':'');e.innerHTML=`<div>${i?'<span class="back"></span>'.repeat(hands[i].length):''}</div><div class="av">${['🙂','😎','🤝','🧔'][i]}</div><div class="plate">${n}<b>${won[i%2].length} karta</b></div>`});
+  $('table').replaceChildren(...table.map(c=>cardEl(c,sel.has(c),()=>{sel.has(c)?sel.delete(c):sel.add(c);render()})));
+  $('hand').replaceChildren(...hands[0].map(c=>cardEl(c,pick===c,()=>{pick=c;render()})));
+  $('msg').textContent=msg+(!over&&!turn?'. Sizning navbatingiz':'');
+  $('take').disabled=over||turn!==0||!pick||!valid(pick,[...sel]);
+  $('drop').disabled=over||turn!==0||!pick;
+  $('next').hidden=!over;
+}
+$('take').onclick=()=>play(0,pick,[...sel]);
+$('drop').onclick=()=>play(0,pick,[]);
+$('next').onclick=e=>{if(e.target.dataset.end){total=[0,0];delete e.target.dataset.end}start()};
+start();
+</script>
+</body>
+</html>
